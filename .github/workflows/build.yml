@@ -1,0 +1,50 @@
+name: Build & Release
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      VERSION: 1.0.${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Build SoiTienTrinh.exe (.NET Framework 4.8 – có sẵn trên Windows 10/11)
+        run: dotnet build src/SoiTienTrinh/SoiTienTrinh.csproj -c Release -p:Version=${{ env.VERSION }} -o out
+
+      - name: Gom file
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory dist -Force | Out-Null
+          Copy-Item out\SoiTienTrinh.exe dist\SoiTienTrinh.exe
+          Get-ChildItem dist | Format-Table Name, Length
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SoiTienTrinh-${{ env.VERSION }}
+          path: dist/*
+
+      - name: Phát hành lên GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.VERSION }}
+          name: Soi Tiến Trình ${{ env.VERSION }}
+          make_latest: true
+          body: |
+            **Tải `SoiTienTrinh.exe` bên dưới rồi chạy trực tiếp, không cần cài đặt.**
+
+            - Chạy được ngay trên Windows 10/11 (dùng .NET Framework 4.8 có sẵn trong Windows).
+            - Khi mở, Windows hỏi quyền Admin (giống Task Manager) để đọc và tắt được mọi tiến trình → bấm *Yes*.
+            - Lần đầu Windows SmartScreen có thể cảnh báo vì file chưa ký số → bấm *More info* → *Run anyway*.
+          files: dist/SoiTienTrinh.exe
